@@ -38,6 +38,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private var updateIntervalValue: Int = 10
     private var numberOfProcesses: Int = 5
     private var baseValue: String = "byte"
+    private var accountingMode: String = "allocated"
     private var SMARTState: Bool = true
     private var textValue: String = "$capacity.free/$capacity.total"
     
@@ -61,6 +62,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         self.updateIntervalValue = Store.shared.int(key: "\(self.title)_updateInterval", defaultValue: self.updateIntervalValue)
         self.numberOfProcesses = Store.shared.int(key: "\(self.title)_processes", defaultValue: self.numberOfProcesses)
         self.baseValue = Store.shared.string(key: "\(self.title)_base", defaultValue: self.baseValue)
+        self.accountingMode = Store.shared.string(key: "\(self.title)_accountingMode", defaultValue: self.accountingMode)
         self.SMARTState = Store.shared.bool(key: "\(self.title)_SMART", defaultValue: self.SMARTState)
         self.textValue = Store.shared.string(key: "\(self.title)_textWidgetValue", defaultValue: self.textValue)
         
@@ -100,6 +102,14 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         )
         self.addArrangedSubview(PreferencesSection([
             PreferencesRow(localizedString("Disk to show"), component: self.button!),
+            PreferencesRow(localizedString("Space accounting"), component: selectView(
+                action: #selector(self.changeAccountingMode),
+                items: [
+                    KeyValue_t(key: "allocated", value: "Allocated on disk"),
+                    KeyValue_t(key: "macOS", value: "macOS available")
+                ],
+                selected: self.accountingMode
+            )),
             PreferencesRow(localizedString("Show removable disks"), component: switchView(
                 action: #selector(self.toggleRemovable),
                 state: self.removableState
@@ -198,6 +208,12 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         guard let key = sender.representedObject as? String else { return }
         self.baseValue = key
         Store.shared.set(key: "\(self.title)_base", value: self.baseValue)
+    }
+    @objc private func changeAccountingMode(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String else { return }
+        self.accountingMode = key
+        Store.shared.set(key: "\(self.title)_accountingMode", value: self.accountingMode)
+        self.callback()
     }
     @objc private func toggleSMART(_ sender: NSControl) {
         self.SMARTState = controlState(sender)

@@ -34,9 +34,13 @@ let kIOCFPlugInInterfaceID = CFUUIDGetConstantUUIDWithBytes(nil,
 
 internal class CapacityReader: Reader<Disks> {
     internal var list: Disks = Disks()
-    
+
     private var SMART: Bool {
         Store.shared.bool(key: "\(ModuleType.disk.stringValue)_SMART", defaultValue: true)
+    }
+
+    private var accountingMode: String {
+        Store.shared.string(key: "\(ModuleType.disk.stringValue)_accountingMode", defaultValue: "allocated")
     }
     
     public override func read() {
@@ -100,21 +104,23 @@ internal class CapacityReader: Reader<Disks> {
     private func freeDiskSpaceInBytes(_ path: URL) -> Int64 {
         var path = path
         path.removeAllCachedResourceValues()
-        
+
+        if self.accountingMode == "macOS" {
+            do {
+                let values = try path.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                if let capacity = values.volumeAvailableCapacityForImportantUsage, capacity != 0 {
+                    return capacity
+                }
+            } catch let err {
+                error("error retrieving free space #1: \(err.localizedDescription)", log: self.log)
+            }
+        }
+
         var stat = statfs()
         if statfs(path.path, &stat) == 0 {
             return Int64(stat.f_bfree) * Int64(stat.f_bsize)
         }
-        
-        do {
-            let values = try path.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            if let capacity = values.volumeAvailableCapacityForImportantUsage, capacity != 0 {
-                return capacity
-            }
-        } catch let err {
-            error("error retrieving free space #1: \(err.localizedDescription)", log: self.log)
-        }
-        
+
         do {
             let systemAttributes = try FileManager.default.attributesOfFileSystem(forPath: path.path)
             if let freeSpace = (systemAttributes[FileAttributeKey.systemFreeSize] as? NSNumber)?.int64Value {
